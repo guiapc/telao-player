@@ -17,20 +17,50 @@
 		var startVol = parseInt(params.get('vol') || '80', 10);
 		var player = null;
 
+		// pula para a borda ao vivo (live edge). Para VOD nao faz nada.
+		function seekToLive(p) {
+			try {
+				var d = p.getDuration();          // em live, devolve a duracao do DVR disponivel
+				if (d && isFinite(d) && d > 0) {
+					p.seekTo(d, true);            // joga para o ponto mais recente (ao vivo)
+				}
+			} catch (e) {}
+		}
+
 		function onYouTubeIframeAPIReady() {
 			if (!videoId) return;
 			player = new YT.Player('p', {
 				width: '100%',
 				height: '100%',
 				videoId: videoId,
-				playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, fs: 0, iv_load_policy: 3 },
+				playerVars: {
+					autoplay: 1, controls: 0, rel: 0, modestbranding: 1,
+					playsinline: 1, fs: 0, iv_load_policy: 3,
+					loop: 0   // garante que NUNCA repete
+				},
 				events: {
 					onReady: function (e) {
 						try {
 							e.target.setVolume(startVol);
 							if (startVol <= 0) { e.target.mute(); } else { e.target.unMute(); }
 							e.target.playVideo();
+							seekToLive(e.target);
+							// reforca o live edge logo apos comecar a tocar
+							setTimeout(function () { seekToLive(e.target); }, 2500);
 						} catch (err) {}
+					},
+					onStateChange: function (e) {
+						// quando comeca a tocar, garante que esta na borda ao vivo
+						if (e.data === YT.PlayerState.PLAYING) {
+							seekToLive(e.target);
+						}
+						// se por algum motivo "terminar" (replay/DVR), volta pro ao vivo em vez de repetir
+						if (e.data === YT.PlayerState.ENDED) {
+							try {
+								e.target.playVideo();
+								seekToLive(e.target);
+							} catch (err) {}
+						}
 					}
 				}
 			});
