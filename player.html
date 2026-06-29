@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8" />
+	<style>
+		html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+		#p, iframe { width: 100vw; height: 100vh; border: 0; display: block; background: #000; }
+	</style>
+</head>
+<body>
+	<div id="p"></div>
+
+	<script src="https://www.youtube.com/iframe_api"></script>
+	<script>
+		var params = new URLSearchParams(location.search);
+		var videoId = params.get('v');
+		var startVol = parseInt(params.get('vol') || '80', 10);
+		var player = null;
+
+		function onYouTubeIframeAPIReady() {
+			if (!videoId) return;
+			player = new YT.Player('p', {
+				width: '100%',
+				height: '100%',
+				videoId: videoId,
+				playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, fs: 0, iv_load_policy: 3 },
+				events: {
+					onReady: function (e) {
+						try {
+							e.target.setVolume(startVol);
+							if (startVol <= 0) { e.target.mute(); } else { e.target.unMute(); }
+							e.target.playVideo();
+						} catch (err) {}
+					}
+				}
+			});
+		}
+
+		// recebe comandos do telao (mudanca de volume ao vivo)
+		window.addEventListener('message', function (ev) {
+			var d = ev.data || {};
+			if (!player) return;
+			if (d.action === 'volume' && typeof d.volume === 'number') {
+				try {
+					player.setVolume(d.volume);
+					if (d.volume <= 0) { player.mute(); } else { player.unMute(); }
+				} catch (err) {}
+			}
+		});
+	</script>
+</body>
+</html>
